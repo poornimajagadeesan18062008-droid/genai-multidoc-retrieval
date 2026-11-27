@@ -10,7 +10,7 @@ To develop an intelligent retrieval agent that can read and analyze multiple res
 ### DESIGN STEPS:
 
 #### STEP 1: Install and Import Required Libraries
--- Install the required LlamaIndex libraries and other dependencies.
+- Install the required LlamaIndex libraries and other dependencies.
 
 #### STEP 2: Load and Process Multiple Documents
 
