@@ -3,210 +3,366 @@
 ### AIM:
 To design and implement a multidocument retrieval agent using LlamaIndex to extract and synthesize information from multiple research articles, and to evaluate its performance by testing it with diverse queries, analyzing its ability to deliver concise, relevant, and accurate responses.
 
-### PROBLEM STATEMENT:
 
-To develop an intelligent retrieval agent that can read and analyze multiple research papers in PDF format. The system should retrieve relevant information from the documents, summarize the content, compare different research papers, and generate accurate answers to user queries using LlamaIndex and a Large Language Model (LLM).
+### Problem Statement
+
+To design and implement a multi-document retrieval agent using LlamaIndex that can extract, retrieve, and synthesize information from multiple research papers. The system uses local language models and embedding techniques to provide concise, relevant, and accurate answers to user queries. Its performance is evaluated by testing different questions and analyzing its retrieval accuracy, relevance, and ability to compare information across documents.
 
 ### DESIGN STEPS:
 
 #### STEP 1: Install and Import Required Libraries
-- Install the required LlamaIndex libraries and other dependencies.
+- Install the required LlamaIndex libraries and dependencies.
+- Import the necessary Python modules.
+- Configure the Hugging Face embedding model.
+- Initialize the local Ollama language model (Qwen 2.5 3B).
 
 #### STEP 2: Load and Process Multiple Documents
+- Load three research papers: Align-RUDDER, Axiomatic Value of Regularization, and Power Law.
+- Extract text from PDF documents using PyMuPDF.
+- Split documents into smaller text chunks using SentenceSplitter.
+- Create a Vector Store Index for all documents.
+- Create individual indexes for each research paper.
+- Generate retrieval functions to search each paper.
 
-#### STEP 3: Create and Test the Retrieval Agent
+#### STEP 3: Create and Test the Multi-Document Retrieval Agent
+- Create a multi-document retrieval agent using LlamaIndex.
+- Connect the research paper retrieval tools.
+- Define a system prompt to guide the agent.
+- Define an asynchronous function named `ask_question()` to interact with the agent.
+- Test individual research paper queries.
+- Compare information across multiple research papers.
+
+#### STEP 4: Evaluate Agent Performance
+- Test the system using different questions.
+- Evaluate answer accuracy, relevance, and conciseness.
+- Analyze the agent's ability to retrieve and synthesize information.
+- Identify limitations and areas for improvement.
+
+#### STEP 5: Generate Final Results
+- Generate a combined summary of all three research papers.
+- Display the evaluation results.
+- Present the final project output and conclusion.
 
 ### PROGRAM:
 ```
+# =====================================================
+# 1. IMPORT LIBRARIES
+# =====================================================
+
 import os
-from getpass import getpass
-from pathlib import Path
-from typing import List, Optional
+import pymupdf
 import nest_asyncio
 
 from llama_index.core import (
+    Document,
     Settings,
-    SimpleDirectoryReader,
-    VectorStoreIndex,
-    SummaryIndex
+    VectorStoreIndex
 )
 
-from llama_index.llms.openai import OpenAI
-from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.core.node_parser import SentenceSplitter
-from llama_index.core.tools import FunctionTool, QueryEngineTool
-from llama_index.core.vector_stores import MetadataFilters, FilterCondition
-from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+from llama_index.llms.ollama import Ollama
 
 nest_asyncio.apply()
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+print("Libraries imported successfully!")
 
-if not OPENAI_API_KEY:
-    OPENAI_API_KEY = getpass("Enter OpenAI API Key: ")
 
-os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
+# =====================================================
+# 2. CONFIGURE LOCAL MODELS
+# =====================================================
 
-embed_model = OpenAIEmbedding(
-    model="text-embedding-3-small",
-    api_key=OPENAI_API_KEY
+embed_model = HuggingFaceEmbedding(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
-llm = OpenAI(
-    model="gpt-4o-mini",
-    temperature=0,
-    api_key=OPENAI_API_KEY
+llm = Ollama(
+    model="qwen2.5:3b",
+    request_timeout=180.0,
+    context_window=8192
 )
 
 Settings.embed_model = embed_model
 Settings.llm = llm
 
-print("LlamaIndex configured successfully!")
+print("Models configured successfully!")
 
-def get_doc_tools(file_path: str, name: str):
 
-    if not Path(file_path).exists():
-        raise FileNotFoundError(f"PDF not found: {file_path}")
+# =====================================================
+# 3. LOAD RESEARCH PAPERS
+# =====================================================
 
-    documents = SimpleDirectoryReader(
-        input_files=[file_path]
-    ).load_data()
-
-    splitter = SentenceSplitter(chunk_size=1024)
-    nodes = splitter.get_nodes_from_documents(documents)
-
-    vector_index = VectorStoreIndex(nodes)
-
-    def vector_query(
-        query: str,
-        page_numbers: Optional[List[str]] = None
-    ):
-
-        page_numbers = page_numbers or []
-        filters = None
-
-        if page_numbers:
-            metadata_dicts = [
-                {"key": "page_label", "value": str(p)}
-                for p in page_numbers
-            ]
-
-            filters = MetadataFilters.from_dicts(
-                metadata_dicts,
-                condition=FilterCondition.OR
-            )
-
-        query_engine = vector_index.as_query_engine(
-            similarity_top_k=2,
-            filters=filters
-        )
-
-        response = query_engine.query(query)
-        return str(response)
-
-    vector_query_tool = FunctionTool.from_defaults(
-        fn=vector_query,
-        name=f"vector_tool_{name}",
-        description=f"Search specific information in {name}"
-    )
-
-    summary_index = SummaryIndex(nodes)
-
-    summary_query_engine = summary_index.as_query_engine(
-        response_mode="tree_summarize",
-        use_async=True
-    )
-
-    summary_tool = QueryEngineTool.from_defaults(
-        query_engine=summary_query_engine,
-        name=f"summary_tool_{name}",
-        description=f"Summarize information about {name}"
-    )
-
-    return vector_query_tool, summary_tool
+folder_path = r"C:\Users\acer\Research_Papers"
 
 papers = [
-    "metagpt.pdf",
-    "longlora.pdf",
-    "loftq.pdf"
+    "28312_Reward_Redistribution_fo.pdf",
+    "28435_The_Axiomatic_Value_of_R.pdf",
+    "28445_The_Power_of_Power_Law_A.pdf"
 ]
 
 paper_names = [
-    "MetaGPT",
-    "LongLoRA",
-    "LoftQ"
+    "Align-RUDDER",
+    "Axiomatic Value of Regularization",
+    "Power Law"
 ]
 
-initial_tools = []
-paper_to_tools_dict = {}
+all_documents = []
 
 for paper, name in zip(papers, paper_names):
 
-    print("\nProcessing paper:", name)
+    file_path = os.path.join(folder_path, paper)
 
-    vector_tool, summary_tool = get_doc_tools(
-        paper,
-        name
-    )
+    pdf = pymupdf.open(file_path)
 
-    paper_to_tools_dict[paper] = [
-        vector_tool,
-        summary_tool
+    for page_number, page in enumerate(pdf):
+
+        text = page.get_text()
+
+        if text.strip():
+
+            all_documents.append(
+                Document(
+                    text=text,
+                    metadata={
+                        "paper_name": name,
+                        "page_label": str(page_number + 1)
+                    }
+                )
+            )
+
+    pdf.close()
+
+print("Research papers loaded successfully!")
+print("Total pages:", len(all_documents))
+
+
+# =====================================================
+# 4. SPLIT DOCUMENTS INTO CHUNKS
+# =====================================================
+
+splitter = SentenceSplitter(
+    chunk_size=512,
+    chunk_overlap=50
+)
+
+nodes = splitter.get_nodes_from_documents(all_documents)
+
+print("Document processing completed!")
+print("Total chunks:", len(nodes))
+
+
+# =====================================================
+# 5. CREATE VECTOR INDEX
+# =====================================================
+
+vector_index = VectorStoreIndex(nodes)
+
+query_engine = vector_index.as_query_engine(
+    similarity_top_k=5
+)
+
+print("Vector index created successfully!")
+
+
+# =====================================================
+# 6. CREATE INDIVIDUAL PAPER INDEXES
+# =====================================================
+
+paper_indexes = {}
+
+for name in paper_names:
+
+    paper_nodes = [
+        node for node in nodes
+        if node.metadata.get("paper_name") == name
     ]
 
-    initial_tools.append(vector_tool)
-    initial_tools.append(summary_tool)
+    paper_indexes[name] = VectorStoreIndex(paper_nodes)
 
-print("\nAll research papers loaded successfully!")
-print("Total tools created:", len(initial_tools))
+print("Individual paper indexes created!")
 
-agent = FunctionAgent(
-    tools=initial_tools,
-    llm=llm,
-    system_prompt=(
-        "You are a research assistant. "
-        "Answer questions using the provided research papers. "
-        "Compare information across papers when required."
+
+# =====================================================
+# 7. CREATE RETRIEVAL FUNCTION
+# =====================================================
+
+def retrieve_information(paper_name, question):
+
+    index = paper_indexes[paper_name]
+
+    engine = index.as_query_engine(
+        similarity_top_k=5
+    )
+
+    response = engine.query(question)
+
+    return str(response)
+
+
+# =====================================================
+# 8. CREATE MULTI-DOCUMENT RETRIEVAL AGENT
+# =====================================================
+
+def research_agent(question):
+
+    retrieved_information = {}
+
+    for paper_name in paper_names:
+
+        answer = retrieve_information(
+            paper_name,
+            question
+        )
+
+        retrieved_information[paper_name] = answer
+
+    context = "\n\n".join(
+        [
+            f"Research Paper: {name}\nInformation: {answer}"
+            for name, answer in retrieved_information.items()
+        ]
+    )
+
+    prompt = f"""
+    You are an intelligent research assistant.
+
+    Answer the user's question using the retrieved
+    information from the research papers.
+
+    Rules:
+    1. Use simple English.
+    2. Give concise answers.
+    3. Compare papers when required.
+    4. Do not invent information.
+    5. Mention when information is unavailable.
+
+    Retrieved Information:
+
+    {context}
+
+    User Question:
+    {question}
+
+    Answer:
+    """
+
+    response = llm.complete(prompt)
+
+    return str(response)
+
+
+print("Multi-document retrieval agent created!")
+
+
+# =====================================================
+# 9. TEST INDIVIDUAL RESEARCH PAPERS
+# =====================================================
+
+questions = [
+    (
+        "Align-RUDDER",
+        "Explain the main objective and contributions."
     ),
-    streaming=False
-)
+    (
+        "Axiomatic Value of Regularization",
+        "Explain the main objective and contributions."
+    ),
+    (
+        "Power Law",
+        "Explain the main objective and contributions."
+    )
+]
 
-print("Multidocument Retrieval Agent created successfully!")
+for paper_name, question in questions:
 
-async def ask_question(question):
+    print("\n" + "=" * 60)
+    print("PAPER:", paper_name)
+    print("=" * 60)
 
-    response = await agent.run(user_msg=question)
+    answer = retrieve_information(
+        paper_name,
+        question
+    )
 
-    print("\nQuestion:", question)
-    print("\nAnswer:")
-    print(str(response))
+    print(answer)
 
 
-await ask_question(
-    "What is the main objective of the MetaGPT research paper?"
-)
+# =====================================================
+# 10. TEST MULTI-DOCUMENT RETRIEVAL
+# =====================================================
 
-await ask_question(
-    "What is LongLoRA and what are its main advantages?"
-)
+question = """
+Compare all three research papers based on their
+objectives, methods and important contributions.
+"""
 
-await ask_question(
-    "Explain the main objective and working principle of LoftQ."
-)
+print("\n" + "=" * 60)
+print("MULTI-DOCUMENT RETRIEVAL")
+print("=" * 60)
 
-await ask_question(
-    "Compare MetaGPT, LongLoRA, and LoftQ based on their objectives and contributions."
-)
+answer = research_agent(question)
 
-await ask_question(
-    "Summarize the three research papers and explain their important findings."
-)
+print(answer)
 
-print("\nMultidocument Retrieval Agent execution completed!")
 
+# =====================================================
+# 11. EVALUATE WITH DIFFERENT QUERIES
+# =====================================================
+
+test_questions = [
+    "What is the main objective of Align-RUDDER?",
+
+    "What is the importance of regularization?",
+
+    "Explain the main contribution of the Power Law paper.",
+
+    "Compare the methods used in all three papers.",
+
+    "Summarize the important findings of all three papers."
+]
+
+evaluation_results = []
+
+for question in test_questions:
+
+    print("\n" + "=" * 60)
+    print("TEST QUESTION:", question)
+    print("=" * 60)
+
+    answer = research_agent(question)
+
+    evaluation_results.append({
+        "Question": question,
+        "Answer": answer
+    })
+
+    print("ANSWER:")
+    print(answer)
+
+
+# =====================================================
+# 12. FINAL PROJECT STATUS
+# =====================================================
+
+print("\n" + "=" * 60)
+print("PROJECT COMPLETED")
+print("=" * 60)
+
+print("Research papers loaded:", len(papers))
+print("Total document pages:", len(all_documents))
+print("Total chunks created:", len(nodes))
+print("Individual indexes:", len(paper_indexes))
+print("Evaluation queries:", len(evaluation_results))
+
+print("\nMulti-Document Retrieval Agent is ready!")
 
 ```
 
 ### OUTPUT:
+<img width="959" height="503" alt="image" src="https://github.com/user-attachments/assets/0b511c88-5d7f-4c67-9635-20a1b3024c40" />
+<img width="959" height="536" alt="image" src="https://github.com/user-attachments/assets/14db607c-112d-49fe-b161-bb7121966839" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/58efd29c-6b91-4572-9ebf-4b2f71663820" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/6356bf2a-b63e-41d4-b45e-c08767fab2f0" />
 
 ### RESULT:
+Thus, the multidocument retrieval agent was successfully designed and implemented using LlamaIndex. It loaded and processed multiple research papers, retrieved relevant information, generated summaries, and answered questions across documents. The system demonstrated its ability to provide concise and relevant responses to different user queries using a Large Language Model.
