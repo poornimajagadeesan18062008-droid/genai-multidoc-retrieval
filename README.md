@@ -371,11 +371,3 @@ Thus, the multidocument retrieval agent was successfully designed and implemente
 
 
 
-### OUTPUT:
-<img width="959" height="503" alt="image" src="https://github.com/user-attachments/assets/0b511c88-5d7f-4c67-9635-20a1b3024c40" />
-<img width="959" height="536" alt="image" src="https://github.com/user-attachments/assets/14db607c-112d-49fe-b161-bb7121966839" />
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/58efd29c-6b91-4572-9ebf-4b2f71663820" />
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/6356bf2a-b63e-41d4-b45e-c08767fab2f0" />
-
-### RESULT:
-Thus, the multidocument retrieval agent was successfully designed and implemented using LlamaIndex. It loaded and processed multiple research papers, retrieved relevant information, generated summaries, and answered questions across documents. The system demonstrated its ability to provide concise and relevant responses to different user queries using a Large Language Model.
